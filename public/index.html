@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Wish Me Happy Birthday 🎂</title>
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    min-height: 100vh; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: linear-gradient(135deg, #1e1b4b 0%, #4c1d95 50%, #831843 100%);
+    color: #fff; overflow-x: hidden; padding: 20px; font-size: 16px;
+    /* Changed overflow to overflow-x to allow scrolling if needed, but flex handles it */
+  }
+  
+  /* NEW: Wrapper to hold both the card and the gallery */
+  .main-wrapper {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 30px; /* Space between card and photos */
+    z-index: 2;
+    width: 100%;
+  }
+
+  .card {
+    background: rgba(255, 255, 255, 0.08); backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 24px;
+    padding: 30px; max-width: 480px; width: 100%; text-align: center;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
+  }
+  
+  .profile-pic {
+    width: 100px; height: 100px; border-radius: 50%;
+    object-fit: cover; margin: 0 auto 16px auto;
+    display: block; border: 4px solid #a78bfa;
+    box-shadow: 0 0 20px rgba(167, 139, 250, 0.5);
+  }
+
+  h1 {
+    font-size: 1.8rem; margin-bottom: 8px;
+    background: linear-gradient(90deg, #fbbf24, #f472b6, #a78bfa);
+    -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .subtitle { color: rgba(255,255,255,0.6); font-size: 0.95rem; margin-bottom: 20px; }
+  
+  .name-input, textarea {
+    width: 100%; padding: 14px; border-radius: 14px;
+    border: 1px solid rgba(255,255,255,0.2);
+    background: rgba(0,0,0,0.25); color: #fff;
+    font-size: 16px; font-family: inherit; outline: none;
+    transition: border-color 0.2s;
+  }
+  .name-input { margin-bottom: 12px; }
+  textarea { resize: none; }
+  .name-input:focus, textarea:focus { border-color: #a78bfa; }
+  .name-input::placeholder, textarea::placeholder { color: rgba(255,255,255,0.35); }
+  .counter { font-size: 0.85rem; color: rgba(255,255,255,0.5); margin-top: 8px; text-align: right; }
+
+  .photo-upload-wrapper { margin-top: 12px; margin-bottom: 18px; }
+  .photo-label {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 10px 20px; border-radius: 999px;
+    background: rgba(255,255,255,0.1); border: 1px dashed rgba(255,255,255,0.3);
+    color: #e2e8f0; font-size: 0.9rem; cursor: pointer;
+    transition: background 0.2s;
+  }
+  .photo-label:hover { background: rgba(255,255,255,0.2); }
+  .photo-label input[type="file"] { display: none; }
+  #file-name { font-size: 0.8rem; color: #a78bfa; margin-top: 8px; display: block; }
+
+  .send-btn {
+    width: 100%; padding: 16px; border-radius: 14px; border: none;
+    background: linear-gradient(90deg, #f472b6, #a78bfa);
+    color: #fff; font-size: 1.05rem; font-weight: 700; cursor: pointer;
+    box-shadow: 0 8px 24px rgba(244, 114, 182, 0.35);
+    transition: transform 0.15s;
+  }
+  @media (hover: hover) { .send-btn:hover:not(:disabled) { transform: translateY(-2px); } }
+  .send-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  
+  .hint { margin-top: 10px; font-size: 0.85rem; color: #fbbf24; min-height: 1.2em; opacity: 0; transition: opacity 0.3s; }
+  .hint.show { opacity: 1; }
+  .wishes-count { margin-top: 20px; font-size: 0.9rem; color: rgba(255,255,255,0.7); }
+  .wishes-count span { font-weight: 700; color: #fbbf24; font-size: 1.1rem; }
+
+  /* NEW: Floating Gallery Strip */
+  .gallery-strip {
+    display: flex;
+    gap: 16px;
+    justify-content: center;
+    flex-wrap: nowrap;
+    overflow-x: auto; /* Allows swiping on mobile */
+    padding: 10px 20px 20px 20px;
+    width: 100%;
+    max-width: 600px;
+    -webkit-overflow-scrolling: touch; /* Smooth scrolling on iOS */
+    scrollbar-width: none; /* Hide scrollbar Firefox */
+  }
+  .gallery-strip::-webkit-scrollbar { display: none; } /* Hide scrollbar Chrome/Safari */
+
+  .floating-photo {
+    width: 110px;
+    height: 110px;
+    border-radius: 16px;
+    object-fit: cover;
+    border: 3px solid rgba(255, 255, 255, 0.2);
+    box-shadow: 0 10px 20px rgba(0,0,0,0.3);
+    flex-shrink: 0; /* Prevents images from squishing */
+    animation: gentleFloat 4s ease-in-out infinite;
+  }
+  
+  /* Stagger the animations so they don't all move at the exact same time */
+  .floating-photo:nth-child(1) { animation-delay: 0s; }
+  .floating-photo:nth-child(2) { animation-delay: 0.5s; }
+  .floating-photo:nth-child(3) { animation-delay: 1s; }
+  .floating-photo:nth-child(4) { animation-delay: 1.5s; }
+
+  @keyframes gentleFloat {
+    0%, 100% { transform: translateY(0) rotate(0deg); }
+    50% { transform: translateY(-15px) rotate(2deg); }
+  }
+
+  #celebration {
+    position: fixed; inset: 0; display: none; flex-direction: column; 
+    align-items: center; justify-content: center;
+    background: radial-gradient(circle at center, rgba(131,24,67,0.9), rgba(30,27,75,0.97));
+    z-index: 100; text-align: center; padding: 20px;
+  }
+  #celebration.show { display: flex; animation: fadeIn 0.4s ease; }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  .cake { font-size: 6rem; animation: bounce 1s infinite alternate ease-in-out; margin-bottom: 20px; }
+  @keyframes bounce { from { transform: translateY(0); } to { transform: translateY(-10px) scale(1.05); } }
+  .celebration-title {
+    font-size: clamp(2rem, 8vw, 3.5rem); font-weight: 800;
+    background: linear-gradient(90deg, #fbbf24, #f472b6, #a78bfa, #fbbf24);
+    background-size: 300% 100%; -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent; animation: shimmer 3s linear infinite; margin-bottom: 12px;
+  }
+  @keyframes shimmer { to { background-position: 300% 0; } }
+  .celebration-message {
+    color: rgba(255,255,255,0.85); font-size: 1.1rem; max-width: 400px; margin-bottom: 24px;
+    line-height: 1.6; white-space: pre-line;
+  }
+  
+  .btn-group { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 300px; }
+  .btn {
+    padding: 14px 32px; border-radius: 999px; border: none;
+    background: linear-gradient(90deg, #f472b6, #a78bfa);
+    color: #fff; font-size: 1rem; font-weight: 600; cursor: pointer;
+    box-shadow: 0 8px 24px rgba(244,114,182,0.35);
+    transition: transform 0.15s;
+  }
+  .gift-btn {
+    background: linear-gradient(90deg, #fbbf24, #f59e0b);
+    box-shadow: 0 8px 24px rgba(251,191,36,0.35);
+  }
+
+  #giftModal {
+    position: fixed; inset: 0; display: none; background: rgba(0, 0, 0, 0.8);
+    z-index: 200; align-items: center; justify-content: center; padding: 20px; backdrop-filter: blur(4px);
+  }
+  #giftModal.show { display: flex; animation: fadeIn 0.3s ease; }
+  .modal-content {
+    background: #1e1b4b; border: 1px solid rgba(255,255,255,0.15); border-radius: 20px;
+    padding: 30px; width: 100%; max-width: 400px; text-align: center; position: relative;
+    box-shadow: 0 20px 40px rgba(0,0,0,0.6); animation: bounceIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  @keyframes bounceIn { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .close-modal { position: absolute; top: 15px; right: 15px; background: transparent; border: none; color: #a78bfa; font-size: 1.5rem; cursor: pointer; }
+  .modal-content h2 { color: #fbbf24; margin-bottom: 10px; font-size: 1.5rem; }
+  .modal-content p { color: #94a3b8; font-size: 0.9rem; margin-bottom: 20px; line-height: 1.5; }
+  
+  .payment-methods { display: flex; flex-direction: column; gap: 12px; }
+  .pay-card {
+    display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 12px;
+    background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
+    text-decoration: none; color: #fff; transition: background 0.2s; text-align: left;
+  }
+  .pay-card:hover { background: rgba(255,255,255,0.1); border-color: #a78bfa; }
+  .pay-icon { font-size: 1.5rem; }
+  .pay-info { display: flex; flex-direction: column; }
+  .pay-info strong { font-size: 0.95rem; }
+  .pay-info span { font-size: 0.8rem; color: #94a3b8; }
+
+  .float-emoji { position: fixed; bottom: -60px; font-size: 2rem; animation: floatUp linear infinite; opacity: 0.5; pointer-events: none; z-index: 1; }
+  @keyframes floatUp { to { transform: translateY(-110vh) rotate(360deg); opacity: 0; } }
+  
+  #muteBtn { position: fixed; top: 16px; right: 16px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: #fff; width: 44px; height: 44px; border-radius: 50%; cursor: pointer; font-size: 1.2rem; z-index: 50; }
+  #musicHint { position: fixed; top: 20px; left: 50%; transform: translateX(-50%) translateY(-100px); background: rgba(0,0,0,0.7); backdrop-filter: blur(8px); color: #fff; padding: 10px 20px; border-radius: 999px; font-size: 0.85rem; opacity: 0; transition: all 0.4s ease; z-index: 1000; pointer-events: none; }
+  #musicHint.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+  #replyPopup {
+    position: fixed; bottom: -100px; left: 50%; transform: translateX(-50%);
+    background: linear-gradient(90deg, #22c55e, #10b981);
+    color: white; padding: 16px 24px; border-radius: 12px;
+    font-weight: 600; box-shadow: 0 12px 32px rgba(16,185,129,0.4);
+    transition: bottom 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    z-index: 500; max-width: 90%; text-align: center;
+  }
+  #replyPopup.show { bottom: 30px; }
+
+  @media (max-width: 480px) { 
+    .card { padding: 20px; } 
+    h1 { font-size: 1.5rem; } 
+  }
+</style>
+</head>
+<body>
+
+<div id="musicHint">🎵 Playing birthday music...</div>
+<button id="muteBtn" title="Toggle music">🔊</button>
+
+<div class="main-wrapper">
+  <div class="card">
+    <img src="/my-photo.jpg" alt="Birthday Person" class="profile-pic" />
+    <h1>It's My Birthday! 🎂</h1>
+    <p class="subtitle">Type a wish and add a selfie!</p>
+    
+    <input type="text" id="nameInput" class="name-input" placeholder="Your Name (optional)" maxlength="30" />
+    <textarea id="wishInput" rows="3" maxlength="140" placeholder="e.g. Happy birthday! Have an amazing day..."></textarea>
+    <div class="counter"><span id="charCount">0</span> / 140</div>
+
+    <div class="photo-upload-wrapper">
+      <label class="photo-label">
+        📸 Add a Selfie (optional)
+        <input type="file" id="photoInput" accept="image/*" />
+      </label>
+      <span id="file-name"></span>
+    </div>
+
+    <button class="send-btn" id="sendBtn" disabled>Send Wish 🎉</button>
+    <div class="hint" id="hint">Type something nice first 😊</div>
+    <div class="wishes-count">🎁 Wishes received: <span id="wishesCount">0</span></div>
+  </div>
+
+  <!-- NEW: Floating Gallery Strip (Side-by-Side) -->
+  <div class="gallery-strip">
+    <!-- Replace these with your actual photo names in the public folder -->
+    <img src="/photo1.jpg" alt="Memory 1" class="floating-photo" />
+    <img src="/photo2.jpg" alt="Memory 2" class="floating-photo" />
+    <img src="/photo3.jpg" alt="Memory 3" class="floating-photo" />
+    <img src="/photo4.jpg" alt="Memory 4" class="floating-photo" />
+    <img src="/photo5.jpg" alt="Memory 4" class="floating-photo" />
+  </div>
+</div>
+
+<div id="celebration">
+  <div class="cake">🎂</div>
+  <h2 class="celebration-title">You Made My Day!</h2>
+  <p class="celebration-message" id="celebrationMsg">Thank you for the birthday wish! 💜</p>
+  <div class="btn-group">
+    <button class="btn gift-btn" id="openGiftBtn">🎁 Send a Gift</button>
+    <button class="btn" id="closeBtn">Send Another Wish 🎈</button>
+  </div>
+</div>
+
+<div id="giftModal">
+  <div class="modal-content">
+    <button class="close-modal" id="closeModalBtn">✕</button>
+    <h2>Send a Birthday Gift 💝</h2>
+    <p>Your presence is the best present, but if you'd like to send a gift:</p>
+    
+    <div class="payment-methods">
+      <div class="pay-card" style="cursor: default;">
+        <div class="pay-icon">📱</div>
+        <div class="pay-info">
+          <strong>Mobile Money (MTN / Telecel)</strong>
+          <span>Name: Listowell Appiah</span>
+          <span>Number: 0507194524</span>
+        </div>
+      </div>
+
+      <a href="https://www.pizzamanchickenman.com/outlets/ASSIN-FOSU-BRANCH/672a8fda25d3209396b6d48c" target="_blank" class="pay-card">
+        <div class="pay-icon">🍕</div>
+        <div class="pay-info">
+          <strong>Buy Me a Pizza</strong>
+          <span>Click to order for me</span>
+        </div>
+      </a>
+    </div>
+  </div>
+</div>
+
+<div id="replyPopup">💬 Birthday Person replied!</div>
+
+<audio id="bdaySong" loop preload="auto">
+  <source src="/birthday.mp3" type="audio/mpeg" />
+</audio>
+
+<script>
+  const input          = document.getElementById("wishInput");
+  const nameInput      = document.getElementById("nameInput");
+  const photoInput     = document.getElementById("photoInput");
+  const fileName       = document.getElementById("file-name");
+  const charCount      = document.getElementById("charCount");
+  const wishesCount    = document.getElementById("wishesCount");
+  const sendBtn        = document.getElementById("sendBtn");
+  const hint           = document.getElementById("hint");
+  const celebration    = document.getElementById("celebration");
+  const closeBtn       = document.getElementById("closeBtn");
+  const muteBtn        = document.getElementById("muteBtn");
+  const song           = document.getElementById("bdaySong");
+  const celebrationMsg = document.getElementById("celebrationMsg");
+
+  const openGiftBtn    = document.getElementById("openGiftBtn");
+  const giftModal      = document.getElementById("giftModal");
+  const closeModalBtn  = document.getElementById("closeModalBtn");
+  const musicHint      = document.getElementById("musicHint");
+  
+  const replyPopup     = document.getElementById("replyPopup");
+  let clientId = localStorage.getItem("bday_client_id");
+  if (!clientId) {
+    clientId = "client_" + Math.random().toString(36).substring(2, 15);
+    localStorage.setItem("bday_client_id", clientId);
+  }
+
+  let muted = false;
+  let musicStarted = false;
+
+  song.volume = 0.5;
+
+  const replyStream = new EventSource(`/api/public/stream/${clientId}`);
+  replyStream.onmessage = (event) => {
+    const data = JSON.parse(event.data);
+    if (data.reply) {
+      replyPopup.textContent = `💬 Birthday Person replied: "${data.reply}"`;
+      replyPopup.classList.add("show");
+      setTimeout(() => replyPopup.classList.remove("show"), 8000); 
+    }
+  };
+
+  fetch("/api/wishes")
+    .then(r => r.json())
+    .then(list => { wishesCount.textContent = list.length; })
+    .catch(() => {});
+
+  photoInput.addEventListener("change", () => {
+    if (photoInput.files.length > 0) {
+      fileName.textContent = "✅ " + photoInput.files[0].name;
+    } else {
+      fileName.textContent = "";
+    }
+  });
+
+  input.addEventListener("input", () => {
+    charCount.textContent = input.value.length;
+    sendBtn.disabled = input.value.trim().length === 0;
+    if (input.value.trim().length > 0) hint.classList.remove("show");
+  });
+
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      handleSend();
+    }
+  });
+
+  sendBtn.addEventListener("click", handleSend);
+
+  async function handleSend() {
+    const text = input.value.trim();
+    const name = nameInput.value.trim() || "Anonymous";
+    
+    if (!text) { hint.classList.add("show"); input.focus(); return; }
+
+    sendBtn.disabled = true;
+    sendBtn.textContent = "Sending...";
+    
+    try {
+      const formData = new FormData();
+      formData.append("name", name);
+      formData.append("message", text);
+      formData.append("clientId", clientId);
+      
+      if (photoInput.files.length > 0) {
+        formData.append("photo", photoInput.files[0]);
+      }
+
+      const res = await fetch("/api/wish", {
+        method: "POST",
+        body: formData 
+      });
+      
+      if (!res.ok) throw new Error("Failed to send");
+      
+      wishesCount.textContent = parseInt(wishesCount.textContent, 10) + 1;
+      triggerCelebration(text, name);
+      
+      input.value = "";
+      nameInput.value = "";
+      photoInput.value = "";
+      fileName.textContent = "";
+      charCount.textContent = "0";
+      
+    } catch (err) {
+      console.error(err);
+      alert("Could not send your wish. Try a smaller image or check your connection. 💜");
+    } finally {
+      sendBtn.disabled = input.value.trim().length === 0;
+      sendBtn.textContent = "Send Wish 🎉";
+    }
+  }
+
+  function triggerCelebration(personalWish, senderName) {
+    const nameGreeting = senderName !== "Anonymous" ? `Thank you, ${senderName}! 💜` : "Thank you so much! 💜";
+    celebrationMsg.textContent = `"${personalWish}"\n\n${nameGreeting}`;
+    celebration.classList.add("show");
+    fireConfetti();
+    playMusic(); 
+  }
+
+  function fireConfetti() {
+    const end = Date.now() + 3000;
+    const colors = ["#fbbf24", "#f472b6", "#a78bfa", "#34d399", "#60a5fa"];
+    (function frame() {
+      confetti({ particleCount: 4, angle: 60, spread: 60, origin: { x: 0 }, colors });
+      confetti({ particleCount: 4, angle: 120, spread: 60, origin: { x: 1 }, colors });
+      if (Date.now() < end) requestAnimationFrame(frame);
+    })();
+    confetti({ particleCount: 150, spread: 100, origin: { y: 0.6 }, colors });
+  }
+
+  function playMusic() {
+    if (muted) return;
+    if (!song.paused && musicStarted) return; 
+    song.play().then(() => {
+      if (!musicStarted) {
+        musicStarted = true;
+        musicHint.classList.add("show");
+        setTimeout(() => musicHint.classList.remove("show"), 4000);
+      }
+    }).catch(() => {});
+  }
+
+  playMusic();
+
+  const startMusicOnInteraction = () => {
+    playMusic();
+    document.removeEventListener("click", startMusicOnInteraction);
+    document.removeEventListener("keydown", startMusicOnInteraction);
+    document.removeEventListener("touchstart", startMusicOnInteraction);
+  };
+
+  document.addEventListener("click", startMusicOnInteraction);
+  document.addEventListener("keydown", startMusicOnInteraction);
+  document.addEventListener("touchstart", startMusicOnInteraction);
+
+  closeBtn.addEventListener("click", () => {
+    celebration.classList.remove("show");
+    input.focus();
+  });
+
+  muteBtn.addEventListener("click", () => {
+    muted = !muted;
+    muteBtn.textContent = muted ? "🔇" : "🔊";
+    if (muted) song.pause(); else playMusic();
+  });
+
+  openGiftBtn.addEventListener("click", () => { giftModal.classList.add("show"); });
+  closeModalBtn.addEventListener("click", () => { giftModal.classList.remove("show"); });
+  giftModal.addEventListener("click", (e) => { if (e.target === giftModal) giftModal.classList.remove("show"); });
+
+  const EMOJIS = ["🎈","🎉","🎁","✨","🎂","💜","🥳"];
+  function spawnEmoji() {
+    const el = document.createElement("div");
+    el.className = "float-emoji";
+    el.textContent = EMOJIS[Math.floor(Math.random() * EMOJIS.length)];
+    el.style.left = Math.random() * 100 + "vw";
+    el.style.animationDuration = (8 + Math.random() * 8) + "s";
+    el.style.fontSize = (1.5 + Math.random() * 2) + "rem";
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 16000);
+  }
+  setInterval(spawnEmoji, 900);
+  for (let i = 0; i < 6; i++) setTimeout(spawnEmoji, i * 200);
+
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest(".card") && !e.target.closest("#celebration") && !e.target.closest("#giftModal")) {
+      document.activeElement.blur();
+    }
+  });
+</script>
+</body>
+</html>

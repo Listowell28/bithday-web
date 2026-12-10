@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Admin — Birthday Wishes 🎛️</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: #0f172a; color: #e2e8f0; min-height: 100vh; padding: 24px; }
+  header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 24px; }
+  h1 { font-size: 1.5rem; }
+  .status { display: inline-flex; align-items: center; gap: 8px; font-size: 0.9rem; color: #94a3b8; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: #64748b; transition: background 0.3s; }
+  .dot.online { background: #22c55e; box-shadow: 0 0 10px #22c55e; }
+  .dot.offline { background: #ef4444; }
+
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px; margin-bottom: 24px; }
+  .stat { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 20px; }
+  .stat .label { font-size: 0.8rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 1px; }
+  .stat .value { font-size: 2rem; font-weight: 800; color: #a78bfa; margin-top: 4px; }
+
+  .wish-list { display: grid; gap: 12px; }
+  .wish {
+    background: #1e293b; border: 1px solid #334155; border-left: 4px solid #a78bfa;
+    border-radius: 10px; padding: 16px 20px; animation: slideIn 0.4s ease;
+    display: flex; gap: 16px; align-items: flex-start;
+  }
+  .wish.new { border-left-color: #fbbf24; box-shadow: 0 0 24px rgba(251, 191, 36, 0.2); }
+  
+  .wish-photo {
+    width: 70px; height: 70px; border-radius: 8px; object-fit: cover;
+    border: 2px solid #334155; flex-shrink: 0;
+  }
+  
+  .wish-content { flex-grow: 1; }
+  .wish .msg { font-size: 1rem; line-height: 1.5; margin-bottom: 8px; word-break: break-word; }
+  .wish .sender { color: #fbbf24; font-weight: 700; }
+  .wish .time { font-size: 0.8rem; color: #64748b; }
+  
+  /* NEW: Admin Reply UI */
+  .reply-btn {
+    background: rgba(167, 139, 250, 0.2); color: #a78bfa;
+    border: 1px solid #a78bfa; padding: 6px 12px; border-radius: 6px;
+    cursor: pointer; font-size: 0.8rem; margin-top: 8px; transition: all 0.2s;
+  }
+  .reply-btn:hover { background: #a78bfa; color: white; }
+  
+  .wish .reply-display {
+    margin-top: 12px; padding: 10px; background: rgba(34, 197, 94, 0.1);
+    border-left: 3px solid #22c55e; border-radius: 4px; font-size: 0.9rem;
+  }
+  .wish .reply-display strong { color: #4ade80; }
+  
+  @keyframes slideIn { from { opacity: 0; transform: translateX(-20px); } to { opacity: 1; transform: translateX(0); } }
+  .empty { text-align: center; padding: 60px 20px; color: #64748b; font-size: 0.95rem; }
+
+  .toast {
+    position: fixed; top: 20px; right: 20px; background: linear-gradient(90deg, #f472b6, #a78bfa);
+    color: white; padding: 16px 24px; border-radius: 12px; font-weight: 600;
+    box-shadow: 0 12px 32px rgba(244,114,182,0.5); transform: translateX(150%);
+    transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1); z-index: 100;
+  }
+  .toast.show { transform: translateX(0); }
+
+  .clear-btn, .logout-btn {
+    padding: 8px 16px; border-radius: 8px; border: 1px solid #334155; background: transparent;
+    color: #94a3b8; font-size: 0.85rem; cursor: pointer; transition: all 0.2s;
+  }
+  .clear-btn:hover { background: #7f1d1d; color: #fecaca; border-color: #7f1d1d; }
+  .logout-btn:hover { background: #312e81; color: #c7d2fe; border-color: #312e81; }
+
+  /* NEW: Reply Modal */
+  #replyModal {
+    position: fixed; inset: 0; display: none; background: rgba(0,0,0,0.7);
+    z-index: 300; align-items: center; justify-content: center; padding: 20px; backdrop-filter: blur(4px);
+  }
+  #replyModal.show { display: flex; animation: fadeIn 0.3s ease; }
+  .reply-box {
+    background: #1e293b; border: 1px solid #334155; border-radius: 12px;
+    padding: 24px; width: 100%; max-width: 400px; text-align: center;
+  }
+  .reply-box h3 { color: #a78bfa; margin-bottom: 12px; }
+  .reply-box textarea {
+    width: 100%; padding: 12px; border-radius: 8px; border: 1px solid #334155;
+    background: #0f172a; color: white; font-family: inherit; resize: none; outline: none;
+    margin-bottom: 12px;
+  }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+  @media (max-width: 600px) {
+    header { flex-direction: column; align-items: flex-start; }
+    header > div { width: 100%; justify-content: space-between; }
+    .stats { grid-template-columns: 1fr; }
+    .wish { flex-direction: column; }
+    .wish-photo { width: 100%; height: 200px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🎂 Birthday Wishes — Live</h1>
+  <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+    <button class="clear-btn" id="clearBtn">Clear All</button>
+    <button class="logout-btn" id="logoutBtn">Logout</button>
+    <div class="status">
+      <span class="dot" id="dot"></span>
+      <span id="statusText">Connecting...</span>
+    </div>
+  </div>
+</header>
+
+<div class="stats">
+  <div class="stat">
+    <div class="label">Total Wishes</div>
+    <div class="value" id="totalCount">0</div>
+  </div>
+  <div class="stat">
+    <div class="label">Last Wish</div>
+    <div class="value" id="latestTime" style="font-size:1rem;margin-top:10px;">—</div>
+  </div>
+</div>
+
+<div class="wish-list" id="wishList">
+  <div class="empty" id="empty">Waiting for wishes... 💜</div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- NEW: Reply Modal -->
+<div id="replyModal">
+  <div class="reply-box">
+    <h3>Reply to Wish 💬</h3>
+    <textarea id="replyText" rows="3" placeholder="Type your reply here..."></textarea>
+    <div style="display:flex; gap:10px;">
+      <button id="cancelReplyBtn" class="clear-btn" style="flex:1; border-color: transparent; background: #334155;">Cancel</button>
+      <button id="sendReplyBtn" class="logout-btn" style="flex:1; background: #a78bfa; color: white; border: none;">Send Reply</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const list = document.getElementById("wishList");
+  const empty = document.getElementById("empty");
+  const totalCount = document.getElementById("totalCount");
+  const latestTime = document.getElementById("latestTime");
+  const dot = document.getElementById("dot");
+  const statusText = document.getElementById("statusText");
+  const toast = document.getElementById("toast");
+  const clearBtn = document.getElementById("clearBtn");
+  const logoutBtn = document.getElementById("logoutBtn");
+
+  const replyModal = document.getElementById("replyModal");
+  const replyText = document.getElementById("replyText");
+  const sendReplyBtn = document.getElementById("sendReplyBtn");
+  const cancelReplyBtn = document.getElementById("cancelReplyBtn");
+  
+  let activeWishId = null;
+  let count = 0;
+
+  function timeAgo(iso) {
+    const diff = Math.floor((Date.now() - new Date(iso)) / 1000);
+    if (diff < 5) return "just now";
+    if (diff < 60) return diff + "s ago";
+    if (diff < 3600) return Math.floor(diff / 60) + "m ago";
+    return Math.floor(diff / 3600) + "h ago";
+  }
+
+  function escapeHtml(s) {
+    return s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
+  function addWish(wish, isNew = false) {
+    empty.style.display = "none";
+    const el = document.createElement("div");
+    el.className = "wish" + (isNew ? " new" : "");
+    el.dataset.created = wish.created_at;
+    
+    const senderName = wish.name ? escapeHtml(wish.name) : "Anonymous";
+    let photoHtml = wish.photo ? `<img src="${wish.photo}" alt="${senderName}" class="wish-photo" />` : "";
+    
+    // Show reply button if they have a clientId
+    let replyBtnHtml = "";
+    if (wish.clientId) {
+       replyBtnHtml = `<button class="reply-btn" onclick="openReplyModal('${wish.id}')">💬 Reply</button>`;
+    }
+    
+    // Show the reply if one exists
+    let replyDisplayHtml = wish.reply ? `<div class="reply-display"><strong>You replied:</strong> ${escapeHtml(wish.reply)}</div>` : "";
+
+    el.innerHTML = `
+      ${photoHtml}
+      <div class="wish-content">
+        <div class="msg"><span class="sender">${senderName}</span>: ${escapeHtml(wish.message)}</div>
+        <div class="time">${timeAgo(wish.created_at)}</div>
+        ${replyBtnHtml}
+        ${replyDisplayHtml}
+      </div>
+    `;
+    
+    list.prepend(el);
+    count++;
+    totalCount.textContent = count;
+    latestTime.textContent = timeAgo(wish.created_at);
+  }
+
+  // NEW: Modal Logic
+  window.openReplyModal = (id) => {
+    activeWishId = id;
+    replyText.value = "";
+    replyModal.classList.add("show");
+    replyText.focus();
+  };
+
+  cancelReplyBtn.addEventListener("click", () => replyModal.classList.remove("show"));
+
+  sendReplyBtn.addEventListener("click", async () => {
+    const text = replyText.value.trim();
+    if (!text) return alert("Type a reply first!");
+
+    sendReplyBtn.disabled = true;
+    sendReplyBtn.textContent = "Sending...";
+
+    try {
+      const res = await fetch("/api/admin/reply", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ wishId: activeWishId, replyText: text })
+      });
+      if (!res.ok) throw new Error("Failed");
+      
+      replyModal.classList.remove("show");
+      showToast("✅ Reply sent!");
+      setTimeout(() => window.location.reload(), 500); 
+      
+    } catch (err) {
+      alert("Could not send reply.");
+    } finally {
+      sendReplyBtn.disabled = false;
+      sendReplyBtn.textContent = "Send Reply";
+    }
+  });
+
+  function showToast(msg) {
+    toast.textContent = msg;
+    toast.classList.add("show");
+    setTimeout(() => toast.classList.remove("show"), 3500);
+  }
+
+  function redirectToLogin() { window.location.href = "/admin-login.html"; }
+
+  let es;
+  function connect() {
+    es = new EventSource("/api/admin/stream");
+    es.onopen = () => { dot.classList.add("online"); dot.classList.remove("offline"); statusText.textContent = "Live — listening for wishes"; };
+    es.onmessage = (event) => {
+      const wish = JSON.parse(event.data);
+      addWish(wish, true);
+      showToast("💜 New wish received!");
+    };
+    es.onerror = async () => {
+      dot.classList.remove("online"); dot.classList.add("offline");
+      statusText.textContent = "Reconnecting...";
+      es.close();
+      try { const probe = await fetch("/api/admin/stream", { method: "HEAD" }); if (probe.status === 401) { redirectToLogin(); return; } } catch {}
+      setTimeout(connect, 3000);
+    };
+  }
+  connect();
+
+  clearBtn.addEventListener("click", async () => {
+    if (!confirm("Delete all wishes?")) return;
+    await fetch("/api/admin/wishes", { method: "DELETE" });
+    list.innerHTML = '<div class="empty">Waiting for wishes... 💜</div>';
+    empty.style.display = ""; count = 0; totalCount.textContent = 0; latestTime.textContent = "—";
+  });
+
+  logoutBtn.addEventListener("click", async () => {
+    if (!confirm("Log out?")) return;
+    await fetch("/api/admin/logout", { method: "POST" });
+    redirectToLogin();
+  });
+
+  setInterval(() => {
+    document.querySelectorAll(".wish").forEach(el => {
+      const iso = el.dataset.created;
+      if (iso) el.querySelector(".time").textContent = timeAgo(iso);
+    });
+  }, 30000);
+</script>
+</body>
+</html>
